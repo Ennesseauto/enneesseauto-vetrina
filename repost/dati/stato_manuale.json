@@ -31,7 +31,8 @@
     "ac3eb04b-b391-4dd4-a831-3411ef4474cd": "arrivo",
     "7d7faf84-a3f8-4be3-a220-3b20d58a9d77": "salone",
     "3ac4d878-7586-4431-8af2-61b471b9240d": "salone",
-    "3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd": "salone"
+    "3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd": "salone",
+    "dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49": "salone"
   },
   "copertine": {
     "9cb863b6-b5f4-46e4-ace2-e2cbe84cf877": "https://prod.pictures.autoscout24.net/listing-images/9cb863b6-b5f4-46e4-ace2-e2cbe84cf877_3383b583-b842-4e7d-bc65-77e16ab272e3.jpg"
@@ -1064,6 +1065,20 @@
       "https://prod.pictures.autoscout24.net/listing-images/3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd_b03d3cd4-68ed-445d-a705-c9ab895bc219.jpg",
       "https://prod.pictures.autoscout24.net/listing-images/3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd_9d02958c-40d2-4c12-9187-5d9cd4195369.jpg",
       "https://prod.pictures.autoscout24.net/listing-images/3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd_249ca950-a89c-46d3-a40f-84fc48832ac4.jpg"
+    ],
+    "dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49": [
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_b299dcd0-e92e-4345-a67f-b72562e471c9.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_6081aeae-9eed-4098-95dd-cb5ea0843381.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_a92576e2-0e57-4263-998c-492f76bb217d.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_dc354f7f-78c9-46b0-9d69-a395aa8b5b32.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_fbc1e079-6989-4cc1-ae4f-2f01c59a9135.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_88590ff5-0221-4755-9e85-2e64f682bf8d.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_9136a480-4367-4fcb-9244-9ad1ff2ffcda.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_b449a2fc-eeb6-4bcf-b0d3-8eae2ebe2a5f.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_d4aa151b-7b2d-404e-a662-d6fae2144c64.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_85621fba-2fce-4052-9955-9be42d34257d.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_506a627e-e029-49a4-97a3-577492f94985.jpg",
+      "https://prod.pictures.autoscout24.net/listing-images/dbfaad70-8f8c-4415-a5d1-d9e0fb8e7e49_ec569a21-f018-47b0-8bd9-80915321ed02.jpg"
     ]
   },
   "homepage": {
