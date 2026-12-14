@@ -39,9 +39,12 @@ from cloud_github import (
 from foto_drive import (
     CARTELLA_EXTRA_WEB,
     ESTENSIONI_FOTO,
+    applica_impostazioni_sito,
     carica_configurazione,
     carica_stato_manuale,
+    fonde_ordine_manuale_parziale,
     mappa_tutte_cartelle_drive,
+    normalizza_colonne,
     percorso_drive,
     salva_stato_manuale,
     sincronizza_cartella_drive,
@@ -96,8 +99,8 @@ def stato_completo():
     annunci = dati.get("annunci", [])
     esito = sincronizza_cartella_drive(annunci, dir_drive)
     stato_man = carica_stato_manuale()
-    ordine_sito = stato_man.get("ordine_sito") or "autoscout"
-    dati["ordineSito"] = ordine_sito
+    applica_impostazioni_sito(dati, stato_man)
+    ordine_sito = dati["ordineSito"]
     salva_annunci_js(dati)
 
     mappa_drive = mappa_tutte_cartelle_drive(dir_drive)
@@ -139,6 +142,9 @@ def stato_completo():
         "ok": True,
         "aggiornato": dati.get("aggiornato"),
         "ordineSito": ordine_sito,
+        "colonneHome": dati["colonneHome"],
+        "colonneCatalogo": dati["colonneCatalogo"],
+        "ordineManuale": stato_man.get("ordine_manuale") or [],
         "cloudAttivo": git_configurato(),
         "percorsoDrive": str(dir_drive),
         "urlReteLocale": f"http://{ip_lan}:{porta}/gestione-foto.html",
@@ -296,6 +302,45 @@ class GestoreLocale(BaseHTTPRequestHandler):
             salva_stato_manuale(stato_man)
             stato = stato_completo()
             pianifica_push_background(f"Ordine vetrina -> {nuovo_ordine}")
+            self.invia_json(200, stato)
+            return
+
+        # 3c. Imposta numero colonne visibili in Homepage (1..8) e Pagina Autovetture (1..8)
+        if percorso == "/api/imposta-layout":
+            stato_man = carica_stato_manuale()
+            if body.get("colonneHome") is not None:
+                stato_man["colonne_home"] = normalizza_colonne(body.get("colonneHome"), 3)
+            if body.get("colonneCatalogo") is not None:
+                stato_man["colonne_catalogo"] = normalizza_colonne(body.get("colonneCatalogo"), 3)
+            salva_stato_manuale(stato_man)
+            stato = stato_completo()
+            pianifica_push_background(
+                f"Layout colonne -> Home {stato_man['colonne_home']} / Auto {stato_man['colonne_catalogo']}"
+            )
+            self.invia_json(200, stato)
+            return
+
+        # 3d. Salva l'ordine manuale personalizzato delle auto deciso dalla Dashboard
+        if percorso == "/api/imposta-ordine-manuale":
+            ordine_ids = body.get("ordineIds")
+            if not isinstance(ordine_ids, list):
+                self.invia_json(400, {"ok": False, "errore": "Lista ordineIds mancante o non valida"})
+                return
+            stato_man = carica_stato_manuale()
+            dati_att = leggi_precedente() or {"annunci": []}
+            ids_attuali = [a.get("id") for a in dati_att.get("annunci", []) if isinstance(a.get("id"), str)]
+            stato_man["ordine_manuale"] = fonde_ordine_manuale_parziale(
+                stato_man.get("ordine_manuale") or [],
+                ordine_ids,
+                ids_attuali,
+            )
+            if body.get("impostaAttivo"):
+                cur_ord = str(stato_man.get("ordine_sito") or "")
+                coda_home = f"|home:{cur_ord.split('|home:', 1)[1]}" if "|home:" in cur_ord else ""
+                stato_man["ordine_sito"] = "manuale" + coda_home
+            salva_stato_manuale(stato_man)
+            stato = stato_completo()
+            pianifica_push_background("Aggiornato ordine manuale vetrina")
             self.invia_json(200, stato)
             return
 

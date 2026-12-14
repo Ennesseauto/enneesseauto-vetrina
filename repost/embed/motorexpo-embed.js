@@ -48,9 +48,16 @@
     catalogoUrl: (window.EES_CONFIG && window.EES_CONFIG.catalogoUrl) || '/negozio'
   };
 
+  function clampColonne(v, def = 3) {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 1 && n <= 8 ? n : def;
+  }
+
   let annunciTutti = (window.REPOST_DATI && Array.isArray(window.REPOST_DATI.annunci)) ? window.REPOST_DATI.annunci : [];
   let annunci = annunciTutti.filter(a => a.stato !== 'venduta');
   let ordineSito = (window.REPOST_DATI && window.REPOST_DATI.ordineSito) || 'autoscout';
+  let colonneHome = clampColonne(window.REPOST_DATI && window.REPOST_DATI.colonneHome, 3);
+  let colonneCatalogo = clampColonne(window.REPOST_DATI && window.REPOST_DATI.colonneCatalogo, 3);
   let variazioni = (window.REPOST_DATI && window.REPOST_DATI.variazioni) || null;
   let nuovi = new Set(variazioni && Array.isArray(variazioni.nuovi) ? variazioni.nuovi : []);
   let cambiPrezzo = new Map(((variazioni && Array.isArray(variazioni.prezzi)) ? variazioni.prezzi : []).map(p => [p.id, p]));
@@ -72,8 +79,24 @@
     return setFallback.has(a.id) || setFallback.has(String(a.id || '').slice(0, 8));
   }
 
+  function applicaStileColonneBox(box, cols) {
+    if (!box) return;
+    const n = clampColonne(cols, 3);
+    const maxMap = { 6: 'min(1580px, 96vw)', 7: 'min(1740px, 97vw)', 8: 'min(1900px, 98vw)' };
+    box.style.setProperty('--ees-cols-desk', String(n));
+    box.style.setProperty('--ees-maxw', maxMap[n] || '1320px');
+    box.setAttribute('data-ees-cols', String(n));
+  }
+
+  function indiceManuale(a) {
+    const m = Number(a && a.ordineManuale);
+    if (Number.isFinite(m) && m > 0) return m;
+    return (a && (a.ordineDefault ?? a.ordineAs24)) ?? 9999;
+  }
+
   function confrontaDaDashboard(a, b) {
     const ord = ordineBase();
+    if (ord === 'manuale') return (indiceManuale(a) - indiceManuale(b)) || ((a.ordineAs24 ?? 999) - (b.ordineAs24 ?? 999));
     if (ord === 'default') return (a.ordineDefault ?? a.ordineAs24 ?? 999) - (b.ordineDefault ?? b.ordineAs24 ?? 999);
     if (ord === 'recenti') return String(b.pubblicato || '').localeCompare(String(a.pubblicato || ''));
     if (ord === 'prezzoSu') return (a.prezzo ?? Infinity) - (b.prezzo ?? Infinity);
@@ -171,21 +194,30 @@
         --ees-bordo: rgba(255,255,255,0.12);
         --ees-testo: #f5f5f5;
         --ees-tenue: #a8abb2;
+        --ees-cols-desk: 3;
+        --ees-cols: var(--ees-cols-desk, 3);
+        --ees-maxw: 1320px;
+        --ees-foto-h: 215px;
         font-family: "Montserrat", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
         color: var(--ees-testo) !important;
         width: 100%;
-        max-width: 1320px;
+        max-width: var(--ees-maxw, 1320px);
         margin: 0 auto;
         padding: 10px 14px;
         text-align: left;
       }
+      .ees-mx-root[data-ees-cols="1"] { --ees-foto-h: 320px; }
+      .ees-mx-root[data-ees-cols="2"] { --ees-foto-h: 255px; }
+      .ees-mx-root[data-ees-cols="6"] { --ees-foto-h: 185px; }
+      .ees-mx-root[data-ees-cols="7"] { --ees-foto-h: 170px; }
+      .ees-mx-root[data-ees-cols="8"] { --ees-foto-h: 155px; }
       .ees-mx-ico { width: 18px; height: 18px; flex-shrink: 0; display: inline-block; vertical-align: middle; }
       /* Carosello Homepage */
       .ees-mx-carosello { position: relative; width: 100%; }
       .ees-mx-binario {
         display: grid !important;
         grid-auto-flow: column !important;
-        grid-auto-columns: calc((100% - 54px) / 4) !important;
+        grid-auto-columns: calc((100% - (var(--ees-cols, 3) - 1) * 18px) / var(--ees-cols, 3)) !important;
         gap: 18px !important;
         overflow-x: auto !important;
         scroll-snap-type: x mandatory;
@@ -193,9 +225,22 @@
         padding: 6px 2px 14px !important;
       }
       .ees-mx-binario::-webkit-scrollbar { display: none; }
-      @media (max-width: 1100px) { .ees-mx-binario { grid-auto-columns: calc((100% - 36px) / 3) !important; } }
-      @media (max-width: 820px) { .ees-mx-binario { grid-auto-columns: calc((100% - 18px) / 2) !important; } }
-      @media (max-width: 540px) { .ees-mx-binario { grid-auto-columns: 86% !important; } }
+      @media (max-width: 1200px) {
+        .ees-mx-root[data-ees-cols="5"],
+        .ees-mx-root[data-ees-cols="6"],
+        .ees-mx-root[data-ees-cols="7"],
+        .ees-mx-root[data-ees-cols="8"] { --ees-cols: 4; }
+      }
+      @media (max-width: 1020px) {
+        .ees-mx-root:not([data-ees-cols="1"]):not([data-ees-cols="2"]) { --ees-cols: 3; }
+      }
+      @media (max-width: 780px) {
+        .ees-mx-root:not([data-ees-cols="1"]) { --ees-cols: 2; }
+      }
+      @media (max-width: 540px) {
+        .ees-mx-binario { grid-auto-columns: 86% !important; }
+        .ees-mx-root[data-ees-cols="1"] .ees-mx-binario { grid-auto-columns: 100% !important; }
+      }
       .ees-mx-freccia {
         position: absolute !important; top: 42% !important; transform: translateY(-50%) !important;
         width: 44px !important; height: 44px !important; border-radius: 50% !important;
@@ -230,11 +275,11 @@
         cursor: pointer !important;
       }
       .ees-mx-card__foto {
-        position: relative !important; width: 100% !important; height: 220px !important; max-height: 220px !important;
+        position: relative !important; width: 100% !important; height: var(--ees-foto-h, 215px) !important; max-height: var(--ees-foto-h, 215px) !important;
         background: #080809 !important; overflow: hidden !important;
       }
       .ees-mx-card__foto img {
-        width: 100% !important; height: 220px !important; max-width: 100% !important; max-height: 220px !important; object-fit: cover !important;
+        width: 100% !important; height: var(--ees-foto-h, 215px) !important; max-width: 100% !important; max-height: var(--ees-foto-h, 215px) !important; object-fit: cover !important;
         display: block !important; transition: transform 0.35s ease !important;
       }
       .ees-mx-card:hover .ees-mx-card__foto img { transform: scale(1.04) !important; }
@@ -337,11 +382,21 @@
         background: none !important; border: none !important; color: var(--ees-arancio) !important;
         font-weight: 700 !important; cursor: pointer !important; text-decoration: underline !important; font-size: 13px !important;
       }
-      .ees-mx-griglia {
-        display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 20px !important; width: 100% !important;
+      .ees-mx-root[data-ees-cols="7"] .ees-mx-card__testo,
+      .ees-mx-root[data-ees-cols="8"] .ees-mx-card__testo {
+        padding: 11px 12px 13px !important;
       }
-      @media (max-width: 1100px) { .ees-mx-griglia { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
-      @media (max-width: 820px) { .ees-mx-griglia { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+      .ees-mx-root[data-ees-cols="7"] .ees-mx-card__titolo,
+      .ees-mx-root[data-ees-cols="8"] .ees-mx-card__titolo {
+        font-size: 14px !important;
+      }
+      .ees-mx-root[data-ees-cols="7"] .ees-mx-card__prezzo,
+      .ees-mx-root[data-ees-cols="8"] .ees-mx-card__prezzo {
+        font-size: 16px !important;
+      }
+      .ees-mx-griglia {
+        display: grid !important; grid-template-columns: repeat(var(--ees-cols, 3), minmax(0, 1fr)) !important; gap: 20px !important; width: 100% !important;
+      }
       @media (max-width: 540px) { .ees-mx-griglia { grid-template-columns: minmax(0, 1fr) !important; } }
 
       /* Scheda Singola Auto (Inline o Overlay dedicato) — Layout Opzione 2 */
@@ -617,8 +672,8 @@
     return `
       <article class="ees-mx-card" style="background:#141416 !important;border:1px solid rgba(255,255,255,0.12) !important;border-radius:12px !important;overflow:hidden !important;display:flex !important;flex-direction:column !important;">
         <div class="ees-mx-card__link" role="button" tabindex="0" data-ees-apri-auto="${esc(a.id)}" style="cursor:pointer !important;display:flex !important;flex-direction:column !important;height:100% !important;">
-          <div class="ees-mx-card__foto" style="position:relative !important;width:100% !important;height:210px !important;max-height:210px !important;overflow:hidden !important;background:#080809 !important;">
-            ${copertina ? `<img src="${esc(copertina)}" alt="${esc(titoloCompleto(a))}" loading="lazy" decoding="async" width="720" height="540" style="width:100% !important;height:210px !important;max-width:100% !important;max-height:210px !important;object-fit:cover !important;display:block !important;">` : ''}
+          <div class="ees-mx-card__foto" style="position:relative !important;width:100% !important;height:var(--ees-foto-h, 215px) !important;max-height:var(--ees-foto-h, 215px) !important;overflow:hidden !important;background:#080809 !important;">
+            ${copertina ? `<img src="${esc(copertina)}" alt="${esc(titoloCompleto(a))}" loading="lazy" decoding="async" width="720" height="540" style="width:100% !important;height:var(--ees-foto-h, 215px) !important;max-width:100% !important;max-height:var(--ees-foto-h, 215px) !important;object-fit:cover !important;display:block !important;">` : ''}
             ${badge ? `<div class="ees-mx-card__badge">${badge}</div>` : ''}
             <span class="ees-mx-card__conta">${ICO.foto}${(a.foto || []).length}</span>
           </div>
@@ -652,6 +707,7 @@
   /* ---------- BLOCCO 1: Homepage - Divisione Auto (Solo selezionate "Homepage") ---------- */
   function disegnaBloccoSalone(box) {
     box.classList.add('ees-mx-root');
+    applicaStileColonneBox(box, colonneHome);
     const tutteInSalone = annunci
       .filter(a => (a.stato || 'salone') === 'salone')
       .sort(confrontaDaDashboard);
@@ -682,6 +738,7 @@
   /* ---------- BLOCCO 2: Homepage - Vetture in Arrivo (Auto-Hide intera sezione se 0) ---------- */
   function disegnaBloccoArrivo(box) {
     box.classList.add('ees-mx-root');
+    applicaStileColonneBox(box, colonneHome);
     const inArrivo = annunci
       .filter(a => a.stato === 'arrivo')
       .sort(confrontaDaDashboard);
@@ -736,6 +793,7 @@
 
   function disegnaBloccoCatalogo(box) {
     box.classList.add('ees-mx-root');
+    applicaStileColonneBox(box, colonneCatalogo);
     if (!$('.ees-mx-catalogo-wrap', box)) {
       box.innerHTML = `
         <div class="ees-mx-catalogo-wrap ees-mx-vista-lista" data-ees-vista-lista>
@@ -1109,8 +1167,8 @@
   }
 
   /* ---------- Rendering Globale e Sincronizzazione Live ---------- */
-  function calcolaImpronta(lista, ord) {
-    return `${ord || 'autoscout'}||` + lista.map(a => `${a.id}:${a.stato || 'salone'}:${a.homepage ? 1 : 0}:${(a.foto || [])[0] || ''}:${(a.foto || []).length}:${a.prezzo}`).join('|');
+  function calcolaImpronta(lista, ord, cHome, cCat) {
+    return `${ord || 'autoscout'}:${cHome || 3}:${cCat || 3}||` + lista.map(a => `${a.id}:${a.stato || 'salone'}:${a.homepage ? 1 : 0}:${a.ordineManuale ?? ''}:${(a.foto || [])[0] || ''}:${(a.foto || []).length}:${a.prezzo}`).join('|');
   }
 
   function disegnaTutto() {
@@ -1133,10 +1191,14 @@
   function applicaNuoviDati(d) {
     if (!d || !Array.isArray(d.annunci)) return;
     const ord = d.ordineSito || 'autoscout';
-    const nuovaImpronta = calcolaImpronta(d.annunci, ord);
+    const cHome = d.colonneHome != null ? clampColonne(d.colonneHome, 3) : colonneHome;
+    const cCat = d.colonneCatalogo != null ? clampColonne(d.colonneCatalogo, 3) : colonneCatalogo;
+    const nuovaImpronta = calcolaImpronta(d.annunci, ord, cHome, cCat);
     if (nuovaImpronta !== ultimaImpronta) {
       ultimaImpronta = nuovaImpronta;
       ordineSito = ord;
+      colonneHome = cHome;
+      colonneCatalogo = cCat;
       annunciTutti = d.annunci;
       annunci = annunciTutti.filter(a => a.stato !== 'venduta');
       if (d.variazioni) {
@@ -1208,7 +1270,7 @@
   };
 
   if (annunciTutti.length) {
-    ultimaImpronta = calcolaImpronta(annunciTutti, ordineSito);
+    ultimaImpronta = calcolaImpronta(annunciTutti, ordineSito, colonneHome, colonneCatalogo);
     disegnaTutto();
   }
   sincronizzaConCloud(true);

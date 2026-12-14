@@ -12,40 +12,18 @@ import shutil
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
+_DIR_STRUMENTI = str(Path(__file__).resolve().parent)
+if _DIR_STRUMENTI not in sys.path:
+    sys.path.insert(0, _DIR_STRUMENTI)
+
+from http_sicuro import verifica_token_github
+
 
 def verifica_token(token: str) -> tuple[bool, str]:
-    token = (token or "").strip()
-    if not token:
-        return False, "Token vuoto."
-    req = urllib.request.Request(
-        "https://api.github.com/repos/Ennesseauto/enneesseauto-vetrina",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "EnneEsseAuto-Patch",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            d = json.loads(r.read().decode("utf-8"))
-            if (d.get("permissions") or {}).get("push"):
-                return True, "Token GitHub valido e autorizzato alla scrittura!"
-            return False, "Il token non ha il permesso 'repo' (scrittura)."
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            return (
-                False,
-                "Codice rifiutato da GitHub (Errore 401).\n\n"
-                "Attenzione: devi incollare il Token che inizia con 'ghp_' "
-                "e NON la password dell'account GitHub!",
-            )
-        return False, f"Errore HTTP GitHub: {e.code}"
-    except Exception as e:
-        return False, f"Errore di rete: {e}"
+    return verifica_token_github(token, user_agent="EnneEsseAuto-Patch", timeout=10)
 
 
 def leggi_stato_server_attivo() -> dict | None:
@@ -229,20 +207,21 @@ def main():
     print("Riavvio del motore Dashboard in background con supporto Cloud attivo...")
     ferma_vecchio_server()
 
-    # 2. Aggiorna gestione-foto.html, foto_drive.py, cloud_github.py, server_foto.py e motorexpo-embed.js nella cartella installata
-    for nome_f in ("cloud_github.py", "server_foto.py", "foto_drive.py"):
+    # 2. Aggiorna i file Dashboard e motore locale nella cartella installata
+    strumenti_dest.mkdir(parents=True, exist_ok=True)
+    for nome_f in ("http_sicuro.py", "cloud_github.py", "server_foto.py", "foto_drive.py", "aggiorna_annunci.py"):
         src_f = mio_dir / nome_f
-        if src_f.exists():
-            shutil.copy2(src_f, strumenti_dest / nome_f)
+        dst_f = strumenti_dest / nome_f
+        if src_f.exists() and src_f.resolve() != dst_f.resolve():
+            shutil.copy2(src_f, dst_f)
 
     repost_patch_dir = mio_dir.parent
-    html_src = repost_patch_dir / "gestione-foto.html"
-    if html_src.exists():
-        shutil.copy2(html_src, cartella_dash / "repost" / "gestione-foto.html")
-    embed_src = repost_patch_dir / "embed" / "motorexpo-embed.js"
-    if embed_src.exists():
-        (cartella_dash / "repost" / "embed").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(embed_src, cartella_dash / "repost" / "embed" / "motorexpo-embed.js")
+    for rel_copia in ("gestione-foto.html", "embed/motorexpo-embed.js", "assets/style.css", "assets/repost.css"):
+        src_p = repost_patch_dir / rel_copia
+        dst_p = cartella_dash / "repost" / rel_copia
+        if src_p.exists() and src_p.resolve() != dst_p.resolve():
+            dst_p.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_p, dst_p)
 
     # 3. Salva il token verificato nella cartella attiva
     file_auth_dest.write_text(json.dumps({"token": token_valido}, indent=2) + "\n", encoding="utf-8")

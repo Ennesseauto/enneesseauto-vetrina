@@ -13,9 +13,15 @@ Questo modulo permette alla Dashboard locale (server_foto.py) su QUALSIASI PC di
 import base64
 import json
 import subprocess
+import sys
 import threading
-import urllib.request
 from pathlib import Path
+
+_DIR_STRUMENTI = str(Path(__file__).resolve().parent)
+if _DIR_STRUMENTI not in sys.path:
+    sys.path.insert(0, _DIR_STRUMENTI)
+
+from http_sicuro import apri_url
 
 CARTELLA_ROOT = Path(__file__).resolve().parent.parent.parent
 CARTELLA_REPOST = Path(__file__).resolve().parent.parent
@@ -77,10 +83,10 @@ def git_configurato() -> bool:
 def _svuota_cache_cdn():
     for path in ("repost/dati/annunci.json", "repost/dati/annunci.js", "repost/dati/stato_manuale.json"):
         try:
-            urllib.request.urlopen(
+            apri_url(
                 f"https://purge.jsdelivr.net/gh/{REPO_OWNER}/{REPO_NAME}@{BRANCH}/{path}",
                 timeout=6,
-            ).read()
+            )
         except Exception:
             pass
 
@@ -91,22 +97,21 @@ def esegui_pull_iniziale():
     if token:
         try:
             _svuota_cache_cdn()
-            for rel in ("dati/annunci.js", "dati/annunci.json"):
+            for rel in ("dati/annunci.js", "dati/annunci.json", "dati/stato_manuale.json"):
                 url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/contents/repost/{rel}?ref={BRANCH}"
-                req = urllib.request.Request(
+                _, _, raw = apri_url(
                     url,
                     headers={
                         "Authorization": f"Bearer {token}",
                         "Accept": "application/vnd.github.v3.raw",
                         "User-Agent": "EnneEsseAuto-Dashboard",
                     },
+                    timeout=10,
                 )
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    raw = resp.read()
-                    if raw:
-                        dest = CARTELLA_REPOST / rel
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        dest.write_bytes(raw)
+                if raw:
+                    dest = CARTELLA_REPOST / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(raw)
             return
         except Exception:
             pass
@@ -129,9 +134,8 @@ def esegui_pull_iniziale():
 def _api_github(metodo: str, endpoint: str, token: str, payload: dict | None = None) -> dict:
     url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}{endpoint}"
     dati = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(
+    _, _, raw = apri_url(
         url,
-        data=dati,
         method=metodo,
         headers={
             "Authorization": f"Bearer {token}",
@@ -139,9 +143,10 @@ def _api_github(metodo: str, endpoint: str, token: str, payload: dict | None = N
             "Content-Type": "application/json",
             "User-Agent": "EnneEsseAuto-Dashboard",
         },
+        data=dati,
+        timeout=25,
     )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    return json.loads(raw.decode("utf-8"))
 
 
 def _push_via_api_https(token: str, motivo: str) -> bool:
@@ -213,8 +218,8 @@ def sincronizza_cloud_ora(motivo: str = "Aggiornamento da Dashboard"):
             try:
                 if _push_via_api_https(token, motivo):
                     return True
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"[Cloud GitHub] Errore invio API HTTPS: {e}")
 
         if not (CARTELLA_ROOT / ".git").exists():
             return False

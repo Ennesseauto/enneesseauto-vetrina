@@ -20,9 +20,15 @@ import json
 import os
 import re
 import shutil
-import urllib.request
+import sys
 from datetime import datetime
 from pathlib import Path
+
+_DIR_STRUMENTI = str(Path(__file__).resolve().parent)
+if _DIR_STRUMENTI not in sys.path:
+    sys.path.insert(0, _DIR_STRUMENTI)
+
+from http_sicuro import apri_url
 
 try:
     from PIL import Image, ImageOps
@@ -87,13 +93,100 @@ def percorso_drive(config=None):
     return p
 
 
+def normalizza_colonne(val, predefinito: int = 3) -> int:
+    """Normalizza il numero di colonne vetrina nell'intervallo 1..8."""
+    try:
+        n = int(val)
+    except (TypeError, ValueError):
+        return predefinito
+    return max(1, min(8, n))
+
+
+def _dedup_ids(seq) -> list[str]:
+    visti: set[str] = set()
+    ris: list[str] = []
+    for item in seq or []:
+        if isinstance(item, str):
+            cid = item.strip()
+            if cid and cid not in visti:
+                visti.add(cid)
+                ris.append(cid)
+    return ris
+
+
+def sincronizza_ordine_manuale(annunci: list[dict], stato_man: dict) -> list[str]:
+    """Mantiene l'ordine manuale salvato inserendo eventuali auto nuove in cima e assegna ordineManuale."""
+    ids_presenti = [a["id"] for a in annunci if isinstance(a.get("id"), str) and a["id"]]
+    set_presenti = set(ids_presenti)
+
+    esistenti = [cid for cid in _dedup_ids(stato_man.get("ordine_manuale")) if cid in set_presenti]
+    set_esistenti = set(esistenti)
+
+    nuovi_ordinati = sorted(
+        enumerate(annunci),
+        key=lambda x: (
+            x[1]["ordineAs24"] if isinstance(x[1].get("ordineAs24"), int) else 9999,
+            x[0],
+        ),
+    )
+    nuovi_in_cima = [
+        a["id"]
+        for _, a in nuovi_ordinati
+        if isinstance(a.get("id"), str) and a["id"] and a["id"] not in set_esistenti
+    ]
+
+    lista_finale = nuovi_in_cima + esistenti
+    stato_man["ordine_manuale"] = lista_finale
+    mappa_pos = {cid: idx + 1 for idx, cid in enumerate(lista_finale)}
+    for a in annunci:
+        if isinstance(a.get("id"), str):
+            a["ordineManuale"] = mappa_pos.get(a["id"], 9999)
+    return lista_finale
+
+
+def fonde_ordine_manuale_parziale(
+    ordine_corrente: list[str],
+    ordine_sottogruppo: list[str],
+    ids_attuali: list[str],
+) -> list[str]:
+    """Aggiorna gli slot di un sottoinsieme riordinato preservando le posizioni delle auto filtrate/nascoste."""
+    base = _dedup_ids(list(ordine_corrente or []) + list(ids_attuali or []))
+    sub = _dedup_ids(ordine_sottogruppo)
+    if not sub:
+        return base
+    set_sub = set(sub)
+    it_sub = iter(sub)
+    risultato = []
+    for cid in base:
+        if cid in set_sub:
+            risultato.append(next(it_sub))
+        else:
+            risultato.append(cid)
+    for rimanente in it_sub:
+        risultato.append(rimanente)
+    return risultato
+
+
+def applica_impostazioni_sito(dati: dict, stato_man: dict) -> dict:
+    """Propaga ordine predefinito e colonne Homepage/Catalogo nel payload del sito."""
+    dati["ordineSito"] = stato_man.get("ordine_sito") or "autoscout"
+    dati["colonneHome"] = normalizza_colonne(stato_man.get("colonne_home"), 3)
+    dati["colonneCatalogo"] = normalizza_colonne(stato_man.get("colonne_catalogo"), 3)
+    return dati
+
+
 def carica_stato_manuale() -> dict:
-    """Legge repost/dati/stato_manuale.json che conserva:
-    - stati: {id_auto: "salone" | "arrivo" | "venduta"}
-    - copertine: {id_auto: url_o_percorso_foto_copertina}
-    - foto_originali_as24: {id_auto: [lista_url_as24]}
-    """
-    base = {"stati": {}, "copertine": {}, "foto_originali_as24": {}, "homepage": {}, "ordine_sito": "autoscout"}
+    """Legge repost/dati/stato_manuale.json che conserva stati, copertine, homepage, colonne e ordine manuale."""
+    base = {
+        "stati": {},
+        "copertine": {},
+        "foto_originali_as24": {},
+        "homepage": {},
+        "ordine_sito": "autoscout",
+        "colonne_home": 3,
+        "colonne_catalogo": 3,
+        "ordine_manuale": [],
+    }
     if FILE_STATO_MANUALE.exists():
         try:
             letto = json.loads(FILE_STATO_MANUALE.read_text(encoding="utf-8"))
@@ -102,6 +195,10 @@ def carica_stato_manuale() -> dict:
                     base[k].update(letto[k])
             if isinstance(letto.get("ordine_sito"), str) and letto["ordine_sito"]:
                 base["ordine_sito"] = letto["ordine_sito"]
+            base["colonne_home"] = normalizza_colonne(letto.get("colonne_home"), 3)
+            base["colonne_catalogo"] = normalizza_colonne(letto.get("colonne_catalogo"), 3)
+            if isinstance(letto.get("ordine_manuale"), list):
+                base["ordine_manuale"] = _dedup_ids(letto["ordine_manuale"])
         except (OSError, ValueError):
             pass
     return base
@@ -181,9 +278,7 @@ def scarica_dhash_as24(url_base: str, cache_as24: dict) -> int | None:
         return cache_as24[url_base]
     url_mini = f"{url_base}/250x188.webp"
     try:
-        req = urllib.request.Request(url_mini, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            dati = resp.read()
+        _, _, dati = apri_url(url_mini, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
         with Image.open(io.BytesIO(dati)) as img:
             h = calcola_dhash(img)
             cache_as24[url_base] = h
@@ -655,6 +750,7 @@ def sincronizza_cartella_drive(annunci: list, dir_drive: Path = None) -> dict:
         except OSError:
             pass
 
+    sincronizza_ordine_manuale(annunci, stato_man)
     salva_stato_manuale(stato_man)
     scrivi_riepilogo_mancanti(cartella_vendita, annunci, conteggi_extra)
 

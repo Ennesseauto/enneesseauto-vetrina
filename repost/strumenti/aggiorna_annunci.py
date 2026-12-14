@@ -20,13 +20,23 @@ import re
 import sys
 import time
 import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
+_DIR_STRUMENTI = str(Path(__file__).resolve().parent)
+if _DIR_STRUMENTI not in sys.path:
+    sys.path.insert(0, _DIR_STRUMENTI)
+
 from cloud_github import esporta_annunci_json, pianifica_push_background
-from foto_drive import carica_configurazione, carica_stato_manuale, percorso_drive, sincronizza_cartella_drive
+from foto_drive import (
+    applica_impostazioni_sito,
+    carica_configurazione,
+    carica_stato_manuale,
+    percorso_drive,
+    sincronizza_cartella_drive,
+)
+from http_sicuro import apri_url
 
 # ---------------------------------------------------------------------------
 # Impostazioni
@@ -65,41 +75,37 @@ class NonTrovato(Errore):
 # ---------------------------------------------------------------------------
 # Scaricamento (con compressione GZIP e supporto opzionale Proxy)
 # ---------------------------------------------------------------------------
-def _crea_opener():
+def _proxy_attivo() -> str:
     proxy_url = os.environ.get("AUTOSCOUT_PROXY_URL", "").strip()
     if not proxy_url:
         try:
             proxy_url = (carica_configurazione().get("proxy_url") or "").strip()
         except Exception:
             proxy_url = ""
-    if proxy_url:
-        handler = urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
-        return urllib.request.build_opener(handler)
-    return urllib.request.build_opener()
+    return proxy_url
 
 
-_OPENER = None
+_PROXY_ATTIVO = None
 
 
 def scarica(url, tentativi=3):
-    global _OPENER
-    if _OPENER is None:
-        _OPENER = _crea_opener()
-    richiesta = urllib.request.Request(url, headers={
+    global _PROXY_ATTIVO
+    if _PROXY_ATTIVO is None:
+        _PROXY_ATTIVO = _proxy_attivo()
+    headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
         "Accept-Encoding": "gzip",
         "Cache-Control": "no-cache",
-    })
+    }
     ultimo = None
     for n in range(1, tentativi + 1):
         try:
-            with _OPENER.open(richiesta, timeout=30) as risposta:
-                raw = risposta.read()
-                if risposta.headers.get("Content-Encoding", "").lower() == "gzip" or raw[:2] == b"\x1f\x8b":
-                    raw = gzip.decompress(raw)
-                return raw.decode("utf-8", errors="replace")
+            _, hdrs, raw = apri_url(url, headers=headers, timeout=30, proxy_url=_PROXY_ATTIVO)
+            if hdrs.get("Content-Encoding", "").lower() == "gzip" or raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            return raw.decode("utf-8", errors="replace")
         except urllib.error.HTTPError as e:
             if e.code in (404, 410):
                 raise NonTrovato(f"pagina non trovata ({e.code}): {url}")
@@ -537,7 +543,7 @@ def main():
     print(f"\nSincronizzazione cartella foto: {dir_drive}")
     esito_foto = sincronizza_cartella_drive(annunci, dir_drive)
     stato_man = carica_stato_manuale()
-    dati["ordineSito"] = stato_man.get("ordine_sito") or "autoscout"
+    applica_impostazioni_sito(dati, stato_man)
     print(f"  Cartelle auto in vendita: {esito_foto['auto_attive']} | "
           f"Auto con foto extra: {esito_foto['auto_arricchite']} (+{esito_foto['foto_extra_totali']} foto) | "
           f"Archiviate in Vendute: {esito_foto['spostate_in_archivio']}")

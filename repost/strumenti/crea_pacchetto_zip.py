@@ -9,6 +9,12 @@ import sys
 import zipfile
 from pathlib import Path
 
+_DIR_STRUMENTI = str(Path(__file__).resolve().parent)
+if _DIR_STRUMENTI not in sys.path:
+    sys.path.insert(0, _DIR_STRUMENTI)
+
+from http_sicuro import verifica_token_github
+
 CARTELLA_ROOT = Path(__file__).resolve().parent.parent.parent
 CARTELLA_REPOST = Path(__file__).resolve().parent.parent
 ZIP_DEST = CARTELLA_ROOT / "Dashboard_EnneEsseAuto_Setup.zip"
@@ -139,6 +145,7 @@ FILE_INCLUSI_REPOST = [
     "dati/stato_manuale.json",
     "embed/motorexpo-embed.js",
     "strumenti/installa_dashboard.py",
+    "strumenti/http_sicuro.py",
     "strumenti/server_foto.py",
     "strumenti/aggiorna_annunci.py",
     "strumenti/foto_drive.py",
@@ -147,41 +154,6 @@ FILE_INCLUSI_REPOST = [
     "strumenti/avvia_server_silenzioso.vbs",
     "strumenti/.gh_auth.json",
 ]
-
-
-def verifica_token_github(token: str) -> tuple[bool, str]:
-    token = (token or "").strip()
-    if not token:
-        return False, "Token vuoto."
-    import urllib.request
-    import urllib.error
-
-    req = urllib.request.Request(
-        "https://api.github.com/repos/Ennesseauto/enneesseauto-vetrina",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "EnneEsseAuto-Setup",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            d = json.loads(r.read().decode("utf-8"))
-            perms = d.get("permissions") or {}
-            if not perms.get("push"):
-                return False, "Il token e' valido ma NON ha il permesso di scrittura ('repo' / 'Contents: Read and write')."
-            return True, "Token GitHub verificato con successo (lettura e scrittura attive)!"
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            return (
-                False,
-                "GitHub ha rifiutato il codice (Errore 401: Non autorizzato).\n"
-                "Assicurati di aver incollato il Token generato da GitHub (inizia con 'ghp_' o 'github_pat_')\n"
-                "e NON la password del tuo account GitHub!",
-            )
-        return False, f"Errore HTTP GitHub: {e.code}"
-    except Exception as e:
-        return False, f"Errore di connessione a GitHub: {e}"
 
 
 def chiedi_token_grafico():
@@ -273,23 +245,30 @@ def main():
 
     # Genera anche il mini-pacchetto di aggiornamento rapido per PC con Dashboard già installata
     zip_patch = CARTELLA_ROOT / "Aggiorna_Collegamento_Cloud.zip"
-    bat_patch = BAT_INSTALLER.replace(
-        "repost\\strumenti\\installa_dashboard.py",
-        "strumenti\\attiva_cloud_patch.py",
-    ).replace(
-        "AVVIO INSTALLAZIONE DASHBOARD PARCO AUTO",
-        "AGGIORNAMENTO COLLEGAMENTO CLOUD GITHUB",
+    bat_patch = (
+        BAT_INSTALLER.replace(
+            "repost\\strumenti\\installa_dashboard.py",
+            "strumenti\\attiva_cloud_patch.py",
+        )
+        .replace("AVVIO INSTALLAZIONE DASHBOARD PARCO AUTO", "AGGIORNAMENTO COLLEGAMENTO CLOUD GITHUB")
+        .replace("Dashboard_EnneEsseAuto_Setup.zip", "Aggiorna_Collegamento_Cloud.zip")
+        .replace("Installa Dashboard Enne Esse Auto.bat", "Attiva Collegamento Cloud GitHub.bat")
+        .replace("Installa Dashboard Enne Esse Auto", "Attiva Collegamento Cloud GitHub")
     )
     pref_patch = "Aggiorna_Collegamento_Cloud"
     with zipfile.ZipFile(zip_patch, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zp:
         zp.writestr(f"{pref_patch}/Attiva Collegamento Cloud GitHub.bat", bat_patch)
         for rel_p in (
             "gestione-foto.html",
+            "assets/style.css",
+            "assets/repost.css",
             "embed/motorexpo-embed.js",
+            "strumenti/http_sicuro.py",
             "strumenti/attiva_cloud_patch.py",
             "strumenti/cloud_github.py",
             "strumenti/server_foto.py",
             "strumenti/foto_drive.py",
+            "strumenti/aggiorna_annunci.py",
             "strumenti/.gh_auth.json",
         ):
             src_p = CARTELLA_REPOST / rel_p

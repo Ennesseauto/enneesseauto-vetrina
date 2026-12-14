@@ -154,6 +154,48 @@
     .db-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px; }
     .db-search-row .vt-sort select { height: 42px; font-size: 13px; }
 
+    /* Controlli ordine manuale e griglia */
+    .db-order-hint {
+      width: 100%; margin: 0 0 12px; padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--surface);
+      font-size: 12.5px; color: var(--text-2);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .db-order-hint strong { color: var(--text); }
+    .db-order-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5px 8px; border-radius: 9px;
+      background: var(--surface-2); border: 1px solid var(--line);
+    }
+    .db-order-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .db-order-grip {
+      cursor: grab; user-select: none; color: var(--text-3); font-size: 14px; line-height: 1; padding: 2px 3px;
+    }
+    .db-order-pos {
+      display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; color: var(--text-2);
+    }
+    .db-order-input {
+      width: 44px; height: 26px; padding: 0 4px; border-radius: 6px; text-align: center;
+      border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+    .db-order-btns { display: inline-flex; align-items: center; gap: 4px; }
+    .db-ord-btn {
+      height: 26px; min-width: 26px; padding: 0 7px; border-radius: 6px;
+      border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background .15s, border-color .15s;
+    }
+    .db-ord-btn:hover:not(:disabled) { background: #f36e21; border-color: #f36e21; color: #fff; }
+    .db-ord-btn:disabled { opacity: .32; cursor: default; }
+    .db-card.is-dragging { opacity: .45; border-style: dashed; }
+    .db-card.is-drag-over {
+      border-color: #f36e21;
+      box-shadow: 0 0 0 2px color-mix(in srgb, #f36e21 48%, transparent);
+      transform: translateY(-2px);
+    }
+
     /* ---------- Pannello / Modale Dettaglio Foto & Copertina ---------- */
     .db-drawer {
       width: min(1080px, 94vw); max-height: 90vh; padding: 0;
@@ -239,7 +281,6 @@
       .db-search-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       .db-search-row .vt-search { grid-column: 1 / -1; min-width: 0 !important; width: 100%; }
       .db-search-row .vt-sort { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
-      .db-search-row .vt-sort:last-child { grid-column: 1 / -1; }
       .db-search-row .vt-sort span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding-left: 4px; }
       .db-search-row .vt-sort select { width: 100%; height: 40px; border-radius: 12px; }
       .db-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%; padding-bottom: 6px; scrollbar-width: none; }
@@ -375,9 +416,10 @@
           </select>
         </label>
         <label class="vt-sort">
-          <span>Ordina</span>
+          <span>Ordina sito</span>
           <select id="db-select-ordine">
             <option value="autoscout">AutoScout24</option>
+            <option value="manuale">Ordine Manuale (tuo)</option>
             <option value="default">Default</option>
             <option value="recenti">Ultimi caricati</option>
             <option value="prezzoSu">Prezzo più basso</option>
@@ -385,7 +427,34 @@
             <option value="menoFoto">Meno foto (da completare)</option>
           </select>
         </label>
+        <label class="vt-sort">
+          <span>Col. Home</span>
+          <select id="db-select-col-home" title="Colonne visibili nella Homepage del sito">
+            <option value="1">1 col.</option>
+            <option value="2">2 col.</option>
+            <option value="3" selected>3 col. (base)</option>
+            <option value="4">4 col.</option>
+            <option value="5">5 col.</option>
+            <option value="6">6 col.</option>
+            <option value="7">7 col.</option>
+            <option value="8">8 col.</option>
+          </select>
+        </label>
+        <label class="vt-sort">
+          <span>Col. Auto</span>
+          <select id="db-select-col-catalogo" title="Colonne visibili nella pagina Autovetture del sito">
+            <option value="1">1 col.</option>
+            <option value="2">2 col.</option>
+            <option value="3" selected>3 col. (base)</option>
+            <option value="4">4 col.</option>
+            <option value="5">5 col.</option>
+            <option value="6">6 col.</option>
+            <option value="7">7 col.</option>
+            <option value="8">8 col.</option>
+          </select>
+        </label>
       </div>
+      <div class="db-order-hint" id="db-order-hint"></div>
       <div class="db-tabs" id="db-chips" role="group" aria-label="Filtra per stato">
         <button class="vt-chip" type="button" data-filtro="tutti" aria-pressed="true">Tutte attive <span class="vt-chip__n" id="chip-tutti">0</span></button>
         <button class="vt-chip" type="button" data-filtro="homepage" aria-pressed="false">★ In Homepage <span class="vt-chip__n" id="chip-homepage">0</span></button>
@@ -453,8 +522,12 @@
       let filtroCategoria = '';
       let filtroMarca = '';
       let filtroOrdine = 'autoscout';
+      let colonneHome = (window.REPOST_DATI && Number(window.REPOST_DATI.colonneHome)) || 3;
+      let colonneCatalogo = (window.REPOST_DATI && Number(window.REPOST_DATI.colonneCatalogo)) || 3;
       let cercaTesto = '';
       let idModale = null;
+      let ordineVisibileIds = [];
+      let dragIdAttivo = null;
 
       function esc(v) {
         return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -498,6 +571,14 @@
       function applicaDatiServer(d) {
         if (!d || !d.ok) return;
         serverAttivo = true;
+        if (d.colonneHome != null) {
+          colonneHome = Math.max(1, Math.min(8, Number(d.colonneHome) || 3));
+          if ($('#db-select-col-home')) $('#db-select-col-home').value = String(colonneHome);
+        }
+        if (d.colonneCatalogo != null) {
+          colonneCatalogo = Math.max(1, Math.min(8, Number(d.colonneCatalogo) || 3));
+          if ($('#db-select-col-catalogo')) $('#db-select-col-catalogo').value = String(colonneCatalogo);
+        }
         if (d.ordineSito) {
           const parti = String(d.ordineSito).split('|home:');
           filtroOrdine = parti[0] || 'autoscout';
@@ -534,7 +615,7 @@
         disegnaTutto();
       }
 
-      function cardHTML(a) {
+      function cardHTML(a, posOrdine = 0, totOrdine = 0) {
         const stato = a.stato || 'salone';
         const inHomepage = Boolean(a.homepage) && stato === 'salone';
         const nTot = (a.foto || []).length;
@@ -544,6 +625,7 @@
         const pocheFoto = nTot < 30;
         const rif = a.id.slice(0, 8);
         const copertina = urlFoto((a.foto || [])[0], '720x540');
+        const usaOrdine = posOrdine > 0 && stato !== 'venduta';
 
         const etichettaStato = stato === 'arrivo'
           ? '<span class="db-tag db-tag--arrivo">In Arrivo</span>'
@@ -556,9 +638,9 @@
           : `<span class="db-tag db-tag--ok">✓ ${nTot} foto${nExtra ? ` (+${nExtra} extra)` : ''}</span>`;
 
         return `
-          <article class="db-card ${stato === 'arrivo' ? 'is-arrivo' : ''} ${stato === 'venduta' ? 'is-venduta' : ''}" data-card-id="${esc(a.id)}">
+          <article class="db-card ${stato === 'arrivo' ? 'is-arrivo' : ''} ${stato === 'venduta' ? 'is-venduta' : ''}" data-card-id="${esc(a.id)}" ${usaOrdine ? 'draggable="true" data-ord-card="1"' : ''}>
             <div class="db-card__media" data-apri-foto="${esc(a.id)}" title="Clicca per gestire foto e copertina">
-              ${copertina ? `<img src="${esc(copertina)}" alt="" loading="lazy">` : ''}
+              ${copertina ? `<img src="${esc(copertina)}" alt="" loading="lazy" draggable="false">` : ''}
               <div class="db-card__top">
                 <div style="display:flex;gap:5px;flex-wrap:wrap">${etichettaStato}</div>
                 <span class="vt-pill">rif. ${esc(rif)}</span>
@@ -595,6 +677,21 @@
               <button class="db-btn-home ${inHomepage ? 'is-active' : ''}" type="button" data-cambia-home="${esc(a.id)}" data-home-val="${inHomepage ? '0' : '1'}">
                 ${inHomepage ? '★ In Homepage (Visibile nel carosello Home)' : '☆ Mostra in Homepage'}
               </button>` : ''}
+
+              ${usaOrdine ? `
+              <div class="db-order-bar" aria-label="Posizione ordine sul sito">
+                <div class="db-order-left">
+                  <span class="db-order-grip" title="Trascina la card per spostarla">⠿</span>
+                  <label class="db-order-pos" title="Scrivi la posizione (1 = prima sul sito) e premi Invio">
+                    Pos. #<input class="db-order-input" type="number" min="1" max="${totOrdine}" value="${posOrdine}" data-ord-input="${esc(a.id)}">
+                  </label>
+                </div>
+                <div class="db-order-btns">
+                  <button class="db-ord-btn" type="button" data-ord-prima="${esc(a.id)}" title="Metti al 1° posto" ${posOrdine <= 1 ? 'disabled' : ''}>#1</button>
+                  <button class="db-ord-btn" type="button" data-ord-sposta="${esc(a.id)}" data-delta="-1" title="Sposta indietro (verso l'inizio)" ${posOrdine <= 1 ? 'disabled' : ''}>←</button>
+                  <button class="db-ord-btn" type="button" data-ord-sposta="${esc(a.id)}" data-delta="1" title="Sposta avanti (verso la fine)" ${posOrdine >= totOrdine ? 'disabled' : ''}>→</button>
+                </div>
+              </div>` : ''}
 
               <div class="db-card__actions">
                 <button class="db-btn-manage" type="button" data-apri-foto="${esc(a.id)}">
@@ -651,7 +748,7 @@
         // Sezione Spotlight "Vetture in Arrivo" (mostrata nella vista principale "tutti")
         const boxArrivo = $('#db-sezione-arrivo');
         if (inArrivo.length > 0 && filtroStato === 'tutti' && !filtroCategoria && !filtroMarca && !cercaTesto.trim()) {
-          $('#db-grid-arrivo').innerHTML = inArrivo.map(cardHTML).join('');
+          $('#db-grid-arrivo').innerHTML = inArrivo.map(a => cardHTML(a, 0, 0)).join('');
           boxArrivo.classList.remove('is-hidden');
         } else {
           boxArrivo.classList.add('is-hidden');
@@ -673,6 +770,7 @@
         });
 
         filtrati.sort((a, b) => {
+          if (filtroOrdine === 'manuale') return ((a.ordineManuale ?? a.ordineDefault ?? a.ordineAs24 ?? 9999) - (b.ordineManuale ?? b.ordineDefault ?? b.ordineAs24 ?? 9999)) || ((a.ordineAs24 ?? 999) - (b.ordineAs24 ?? 999));
           if (filtroOrdine === 'autoscout') return (a.ordineAs24 ?? 999) - (b.ordineAs24 ?? 999);
           if (filtroOrdine === 'default') return (a.ordineDefault ?? a.ordineAs24 ?? 999) - (b.ordineDefault ?? b.ordineAs24 ?? 999);
           if (filtroOrdine === 'recenti') return String(b.pubblicato || '').localeCompare(String(a.pubblicato || ''));
@@ -682,7 +780,19 @@
           return 0;
         });
 
-        $('#db-grid').innerHTML = filtrati.map(cardHTML).join('') || `
+        ordineVisibileIds = filtrati.map(a => a.id);
+        const hintEl = $('#db-order-hint');
+        if (hintEl) {
+          const opAtt = $('#db-select-ordine option:checked');
+          const nomeOrd = opAtt ? opAtt.textContent : filtroOrdine;
+          hintEl.innerHTML = filtroOrdine === 'manuale'
+            ? `<span>✋ <strong>Ordine Manuale attivo sul sito</strong> · Trascina le schede oppure usa <strong>#1 / ← / →</strong> o scrivi la posizione. Le nuove auto da AutoScout24 arrivano in cima.</span><span>Layout sito: <strong>Home ${colonneHome} col.</strong> · <strong>Autovetture ${colonneCatalogo} col.</strong></span>`
+            : `<span>💡 <strong>Ordinamento attuale sul sito: ${esc(nomeOrd)}</strong> · Se sposti una scheda si attiverà subito <strong>Ordine Manuale (tuo)</strong>.</span><span>Layout sito: <strong>Home ${colonneHome} col.</strong> · <strong>Autovetture ${colonneCatalogo} col.</strong></span>`;
+        }
+        if ($('#db-select-col-home')) $('#db-select-col-home').value = String(colonneHome);
+        if ($('#db-select-col-catalogo')) $('#db-select-col-catalogo').value = String(colonneCatalogo);
+
+        $('#db-grid').innerHTML = filtrati.map((a, idx) => cardHTML(a, idx + 1, filtrati.length)).join('') || `
           <div class="vt-empty" style="grid-column:1/-1">
             <p class="vt-empty__title">Nessuna auto in questa vista</p>
             <p>Cambia filtro o usa i pulsanti su ogni scheda per spostare un'auto in "In Arrivo" o "Venduta".</p>
@@ -865,8 +975,96 @@
         if (!dlg.open) dlg.showModal();
       }
 
+      async function applicaOrdineManualeVisibile(nuoviIds) {
+        if (!Array.isArray(nuoviIds) || !nuoviIds.length) return;
+        filtroOrdine = 'manuale';
+        if ($('#db-select-ordine')) $('#db-select-ordine').value = 'manuale';
+
+        const pos = new Map();
+        const setNuovi = new Set(nuoviIds);
+        const esistentiOrd = annunci
+          .slice()
+          .sort((x, y) => (x.ordineManuale ?? 9999) - (y.ordineManuale ?? 9999))
+          .map(x => x.id);
+        const itNuovi = nuoviIds.values();
+        const fusi = esistentiOrd.map(id => (setNuovi.has(id) ? itNuovi.next().value : id));
+        nuoviIds.forEach(id => { if (!fusi.includes(id)) fusi.push(id); });
+        fusi.forEach((id, i) => pos.set(id, i + 1));
+        annunci.forEach(a => { if (pos.has(a.id)) a.ordineManuale = pos.get(a.id); });
+        disegnaTutto();
+
+        try {
+          const r = await fetch(API_BASE + '/api/imposta-ordine-manuale', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ordineIds: nuoviIds, impostaAttivo: true })
+          });
+          const d = await r.json();
+          if (d && d.ok) {
+            applicaDatiServer(d);
+            disegnaTutto();
+            notificaSitoLive();
+            toast('✓ Ordine manuale aggiornato in tempo reale sul sito!');
+          }
+        } catch (err) {
+          toast('Errore di connessione al server locale (127.0.0.1:8765).');
+        }
+      }
+
+      function spostaCardManuale(id, nuovaPos1Based) {
+        const lista = ordineVisibileIds.slice();
+        const idx = lista.indexOf(id);
+        if (idx === -1) return;
+        const target = Math.max(0, Math.min(lista.length - 1, Math.round(nuovaPos1Based) - 1));
+        if (target === idx) return;
+        const [voce] = lista.splice(idx, 1);
+        lista.splice(target, 0, voce);
+        applicaOrdineManualeVisibile(lista);
+      }
+
+      async function impostaColonneSito(tipo, valore) {
+        const n = Math.max(1, Math.min(8, Number(valore) || 3));
+        const payload = {};
+        if (tipo === 'home') {
+          colonneHome = n;
+          payload.colonneHome = n;
+        } else {
+          colonneCatalogo = n;
+          payload.colonneCatalogo = n;
+        }
+        disegnaTutto();
+        try {
+          const r = await fetch(API_BASE + '/api/imposta-layout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const d = await r.json();
+          if (d && d.ok) {
+            applicaDatiServer(d);
+            disegnaTutto();
+            notificaSitoLive();
+            toast(`✓ Colonne ${tipo === 'home' ? 'Homepage' : 'Autovetture'} impostate a ${n} sul sito!`);
+          }
+        } catch (err) {
+          toast('Errore di connessione al server locale (127.0.0.1:8765).');
+        }
+      }
+
       /* ---------- Event Listeners ---------- */
       document.addEventListener('click', e => {
+        const btnOrdPrima = e.target.closest('[data-ord-prima]');
+        if (btnOrdPrima) {
+          spostaCardManuale(btnOrdPrima.dataset.ordPrima, 1);
+          return;
+        }
+        const btnOrdSposta = e.target.closest('[data-ord-sposta]');
+        if (btnOrdSposta) {
+          const id = btnOrdSposta.dataset.ordSposta;
+          const idx = ordineVisibileIds.indexOf(id);
+          if (idx !== -1) spostaCardManuale(id, idx + 1 + Number(btnOrdSposta.dataset.delta || 0));
+          return;
+        }
         const btnStato = e.target.closest('[data-cambia-stato]');
         if (btnStato) {
           cambiaStatoAuto(btnStato.dataset.cambiaStato, btnStato.dataset.stato);
@@ -925,6 +1123,68 @@
         filtroMarca = e.target.value;
         disegnaTutto();
       });
+      const gridEl = $('#db-grid');
+      if (gridEl) {
+        gridEl.addEventListener('change', e => {
+          const inpOrd = e.target.closest('[data-ord-input]');
+          if (!inpOrd) return;
+          spostaCardManuale(inpOrd.dataset.ordInput, Number(inpOrd.value) || 1);
+        });
+        gridEl.addEventListener('keydown', e => {
+          if (e.key !== 'Enter') return;
+          const inpOrd = e.target.closest('[data-ord-input]');
+          if (!inpOrd) return;
+          e.preventDefault();
+          spostaCardManuale(inpOrd.dataset.ordInput, Number(inpOrd.value) || 1);
+        });
+        gridEl.addEventListener('dragstart', e => {
+          const card = e.target.closest('[data-ord-card]');
+          if (!card || e.target.closest('button, input, select, a')) {
+            if (card) e.preventDefault();
+            return;
+          }
+          dragIdAttivo = card.dataset.cardId;
+          card.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', dragIdAttivo);
+          }
+        });
+        gridEl.addEventListener('dragover', e => {
+          if (!dragIdAttivo) return;
+          const card = e.target.closest('[data-ord-card]');
+          if (!card || card.dataset.cardId === dragIdAttivo) return;
+          e.preventDefault();
+          $$('.db-card.is-drag-over', gridEl).forEach(c => { if (c !== card) c.classList.remove('is-drag-over'); });
+          card.classList.add('is-drag-over');
+        });
+        gridEl.addEventListener('dragleave', e => {
+          const card = e.target.closest('[data-ord-card]');
+          if (card && !card.contains(e.relatedTarget)) card.classList.remove('is-drag-over');
+        });
+        gridEl.addEventListener('drop', e => {
+          const card = e.target.closest('[data-ord-card]');
+          if (!dragIdAttivo || !card) return;
+          e.preventDefault();
+          const targetId = card.dataset.cardId;
+          $$('.db-card.is-drag-over', gridEl).forEach(c => c.classList.remove('is-drag-over'));
+          if (targetId && targetId !== dragIdAttivo) {
+            const lista = ordineVisibileIds.slice();
+            const daIdx = lista.indexOf(dragIdAttivo);
+            const aIdx = lista.indexOf(targetId);
+            if (daIdx !== -1 && aIdx !== -1) {
+              const [voce] = lista.splice(daIdx, 1);
+              lista.splice(aIdx, 0, voce);
+              applicaOrdineManualeVisibile(lista);
+            }
+          }
+        });
+        gridEl.addEventListener('dragend', () => {
+          dragIdAttivo = null;
+          $$('.db-card.is-dragging, .db-card.is-drag-over', gridEl).forEach(c => c.classList.remove('is-dragging', 'is-drag-over'));
+        });
+      }
+
       $('#db-select-ordine').addEventListener('change', async e => {
         filtroOrdine = e.target.value;
         disegnaTutto();
@@ -938,6 +1198,12 @@
           toast('✓ Ordine predefinito del sito aggiornato in tempo reale!');
         } catch (err) {}
       });
+      if ($('#db-select-col-home')) {
+        $('#db-select-col-home').addEventListener('change', e => impostaColonneSito('home', e.target.value));
+      }
+      if ($('#db-select-col-catalogo')) {
+        $('#db-select-col-catalogo').addEventListener('change', e => impostaColonneSito('catalogo', e.target.value));
+      }
 
       $('#mod-chiudi').addEventListener('click', () => $('#db-modal').close());
       $('#db-modal').addEventListener('click', e => { if (e.target === $('#db-modal')) $('#db-modal').close(); });
@@ -987,7 +1253,7 @@
           const r = await fetch(API_BASE + '/api/aggiorna-autoscout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
           const d = await r.json();
           if (d && d.ok) {
-            annunci = d.annunci || [];
+            applicaDatiServer(d);
             logBox.textContent = d.log || 'Aggiornamento completato.';
             disegnaTutto();
             notificaSitoLive();
