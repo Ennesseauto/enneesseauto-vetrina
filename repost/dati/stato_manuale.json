@@ -1082,7 +1082,10 @@
       "https://prod.pictures.autoscout24.net/listing-images/3971c3ed-5149-4998-ac2c-2c6d5a4bf7fd_249ca950-a89c-46d3-a40f-84fc48832ac4.jpg"
     ]
   },
-  "homepage": {},
+  "homepage": {
+    "277ef133-29f7-4fe9-9677-8dbca462c17f": true,
+    "c4241040-6c56-48c7-89e4-d9895cdb9e17": true
+  },
   "ordine_sito": "manuale",
   "colonne_home": 3,
   "colonne_catalogo": 3,
